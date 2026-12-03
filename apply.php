@@ -1,0 +1,6 @@
+<?php
+require_once __DIR__.'/includes/functions.php';require_auth();if($_SERVER['REQUEST_METHOD']!=='POST')redirect('scholarships.php');verify_csrf();$sid=(int)($_POST['scholarship_id']??0);$uid=$_SESSION['user_id'];
+$q=db()->prepare('SELECT id FROM scholarships WHERE id=? AND is_published=1');$q->execute([$sid]);if(!$q->fetch()){flash('error','Cette bourse n’est pas disponible.');redirect('scholarships.php');}
+// Vérification côté serveur : au moins un diplôme personnel doit correspondre à un diplôme exigé.
+$q=db()->prepare('SELECT COUNT(*) FROM user_diplomas ud JOIN scholarship_required_diplomas rd ON rd.diploma_name=ud.diploma_name WHERE ud.user_id=? AND rd.scholarship_id=?');$q->execute([$uid,$sid]);if((int)$q->fetchColumn()<1){flash('error','Candidature refusée : vous ne possédez aucun des diplômes requis.');redirect('scholarship.php?id='.$sid);}
+try{$q=db()->prepare('INSERT INTO applications(user_id,scholarship_id,status) VALUES(?,? ,\'Soumise\')');$q->execute([$uid,$sid]);flash('success','Votre candidature a bien été enregistrée dans votre espace personnel.');}catch(PDOException $e){if($e->getCode()==='23000')flash('info','Vous avez déjà postulé à cette bourse.');else throw $e;}redirect('dashboard.php');
